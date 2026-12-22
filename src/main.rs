@@ -31,6 +31,12 @@ enum Commands {
         #[arg(short, long, default_value = "192k")]
         bitrate: String,
     },
+    Cut {
+        input: PathBuf,
+        output: PathBuf,
+        #[arg(short, long)]
+        timeline: String,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -57,6 +63,13 @@ fn main() -> anyhow::Result<()> {
             bitrate,
         } => {
             media_conv::extract_audio(&input, &output, &bitrate)?;
+        }
+        Commands::Cut {
+            input,
+            output,
+            timeline,
+        } => {
+            media_conv::cut_media(&input, &output, &timeline)?;
         }
     }
 
