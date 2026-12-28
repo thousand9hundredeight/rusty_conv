@@ -37,6 +37,19 @@ enum Commands {
         #[arg(short, long)]
         timeline: String,
     },
+    Gif {
+        input: PathBuf,
+        output: PathBuf,
+        #[arg(short, long)]
+        timeline: Option<String>,
+        // default preset is low
+        #[arg(short, long, default_value = "low")]
+        quality: String,
+        #[arg(short, long)]
+        width: Option<u32>,
+        #[arg(short, long)]
+        fps: Option<u32>,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -70,6 +83,16 @@ fn main() -> anyhow::Result<()> {
             timeline,
         } => {
             media_conv::cut_media(&input, &output, &timeline)?;
+        }
+        Commands::Gif {
+            input,
+            output,
+            timeline,
+            quality,
+            width,
+            fps,
+        } => {
+            media_conv::video_to_gif(&input, &output, timeline.as_deref(), &quality, width, fps)?;
         }
     }
 

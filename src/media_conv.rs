@@ -87,7 +87,7 @@ pub fn cut_media(input: &Path, output_path: &Path, timeline: &str) -> anyhow::Re
     let end = parts[1].trim();
 
     if start.is_empty() || end.is_empty() {
-        anyhow::bail!("Время начала и конца не могут быть пустыми");
+        anyhow::bail!("Start and end times cannot be empty");
     }
 
     let mut cmd = Command::new("ffmpeg");
@@ -134,5 +134,65 @@ pub fn cut_media(input: &Path, output_path: &Path, timeline: &str) -> anyhow::Re
     }
 
     println!("Done: {} ({} -> {})", output_path.display(), start, end);
+    Ok(())
+}
+
+pub fn video_to_gif(
+    input: &Path,
+    output_path: &Path,
+    timeline: Option<&str>,
+    quality: &str,
+    custom_width: Option<u32>,
+    custom_fps: Option<u32>,
+) -> anyhow::Result<()> {
+    // timeline: start-end
+    let (start, end) = if let Some(tl) = timeline {
+        let parts: Vec<&str> = tl.split('-').collect();
+        if parts.len() != 2 {
+            anyhow::bail!("Invalid timeline format! Use: 00:00:14-00:00:32 or 0:14-0:32");
+        }
+        (Some(parts[0].trim()), Some(parts[1].trim()))
+    } else {
+        (None, None)
+    };
+
+    // quality presets
+    let (width, fps) = match quality.to_lowercase().as_str() {
+        "low" => (320, 8),
+        "med" => (480, 12),
+        "high" => (640, 24),
+        _ => anyhow::bail!("Unknown quality: {}. Use: low, med, high", quality),
+    };
+
+    let final_width = custom_width.unwrap_or(width);
+    let final_fps = custom_fps.unwrap_or(fps);
+
+    let mut cmd = Command::new("ffmpeg");
+    cmd.arg("-i").arg(input).arg("-y");
+
+    // Таймлайн
+    if let Some(s) = start {
+        cmd.arg("-ss").arg(s);
+    }
+    if let Some(e) = end {
+        cmd.arg("-to").arg(e);
+    }
+
+    let filter = format!(
+        "fps={},scale={}:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse=dither=bayer",
+        final_fps, final_width
+    );
+
+    cmd.arg("-vf").arg(filter)
+       .arg("-loop").arg("0")
+       .arg(output_path);
+
+    let result = cmd.output()?;
+    if !result.status.success() {
+        anyhow::bail!("Error creating GIF: {}", String::from_utf8_lossy(&result.stderr));
+    }
+
+    println!("GIF created: {} ({}px, {}fps, quality: {})", 
+             output_path.display(), final_width, final_fps, quality);
     Ok(())
 }
