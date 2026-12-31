@@ -55,3 +55,51 @@ fn save_ico(img: &image::DynamicImage, path: &Path) -> anyhow::Result<()> {
     icon_dir.write(file)?;
     Ok(())
 }
+
+pub fn rsz_image(
+    input: &Path,
+    output: &Path,
+    width: u32,
+    height: Option<u32>,
+    exact: bool,
+    filter: &str,
+) -> anyhow::Result<()> {
+    let img = image::ImageReader::open(input)?.decode()?;
+    
+    let filter_type = match filter.to_lowercase().as_str() {
+        "nearest" => image::imageops::FilterType::Nearest,
+        "triangle" => image::imageops::FilterType::Triangle,
+        "catrom" => image::imageops::FilterType::CatmullRom,
+        "gaussian" => image::imageops::FilterType::Gaussian,
+        "lanczos" => image::imageops::FilterType::Lanczos3,
+        _ => anyhow::bail!("Unknown filter: {}. Use: nearest, triangle, catrom, gaussian, lanczos", filter),
+    };
+
+    let resized = if exact {
+        let h = height.unwrap_or(width);
+        image::imageops::resize(&img, width, h, filter_type)
+    } else {
+        match height {
+            Some(h) => {
+                let ratio = (width as f32 / img.width() as f32)
+                    .min(h as f32 / img.height() as f32);
+                let new_w = (img.width() as f32 * ratio).round() as u32;
+                let new_h = (img.height() as f32 * ratio).round() as u32;
+                image::imageops::resize(&img, new_w, new_h, filter_type)
+            }
+            None => {
+                let ratio = width as f32 / img.width() as f32;
+                let new_h = (img.height() as f32 * ratio).round() as u32;
+                image::imageops::resize(&img, width, new_h, filter_type)
+            }
+        }
+    };
+
+    resized.save(output)?;
+    
+    println!("Done! Size changed: {} -> {}x{}", 
+             output.display(), 
+             resized.width(), 
+             resized.height());
+    Ok(())
+}

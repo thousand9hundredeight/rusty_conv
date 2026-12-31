@@ -183,16 +183,73 @@ pub fn video_to_gif(
         final_fps, final_width
     );
 
-    cmd.arg("-vf").arg(filter)
-       .arg("-loop").arg("0")
-       .arg(output_path);
+    cmd.arg("-vf")
+        .arg(filter)
+        .arg("-loop")
+        .arg("0")
+        .arg(output_path);
 
     let result = cmd.output()?;
     if !result.status.success() {
-        anyhow::bail!("Error creating GIF: {}", String::from_utf8_lossy(&result.stderr));
+        anyhow::bail!(
+            "Error creating GIF: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
     }
 
-    println!("GIF created: {} ({}px, {}fps, quality: {})", 
-             output_path.display(), final_width, final_fps, quality);
+    println!(
+        "GIF created: {} ({}px, {}fps, quality: {})",
+        output_path.display(),
+        final_width,
+        final_fps,
+        quality
+    );
+    Ok(())
+}
+
+pub fn rsz_video(
+    input: &Path,
+    output_path: &Path,
+    width: u32,
+    height: Option<u32>,
+    keep_aspect: bool,
+    codec: &str,
+) -> anyhow::Result<()> {
+    let mut cmd = Command::new("ffmpeg");
+    cmd.arg("-i").arg(input)
+       .arg("-y")
+       .arg("-c:v").arg(codec);
+
+    let scale_filter = if keep_aspect {
+        match height {
+            Some(h) => format!("scale={}:{}:force_original_aspect_ratio=decrease", width, h),
+            None => format!("scale={}:-2", width),
+        }
+    } else {
+        match height {
+            Some(h) => format!("scale={}:{}", width, h),
+            None => format!("scale={}:{}", width, width),
+        }
+    };
+
+    cmd.arg("-vf").arg(scale_filter);
+
+    let ext = output_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if ext == "mp4" || ext == "mkv" || ext == "mov" {
+        cmd.arg("-c:a").arg("aac").arg("-b:a").arg("128k");
+    } else if ext == "webm" {
+        cmd.arg("-c:a").arg("libopus").arg("-b:a").arg("96k");
+    }
+
+    cmd.arg(output_path);
+
+    let result = cmd.output()?;
+    if !result.status.success() {
+        anyhow::bail!("Video resizing error: {}", String::from_utf8_lossy(&result.stderr));
+    }
+
+    println!("Done! Video size changed: {} ({}x{})", 
+             output_path.display(), width, 
+             height.unwrap_or(width));
     Ok(())
 }

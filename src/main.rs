@@ -37,6 +37,30 @@ enum Commands {
         #[arg(short, long)]
         timeline: String,
     },
+    Rsz {
+        input: PathBuf,
+        output: PathBuf,
+        #[arg(short = 'w', long = "width")]
+        w: u32,
+        #[arg(short = 'h', long = "height")]
+        h: Option<u32>,
+        #[arg(short, long)]
+        exact: bool,
+        #[arg(short, long, default_value = "lanczos")]
+        filter: String,
+    },
+    Vrsz {
+        input: PathBuf,
+        output: PathBuf,
+        #[arg(short = 'w', long = "width")]
+        w: u32,
+        #[arg(short = 'h', long = "height")]
+        h: Option<u32>,
+        #[arg(short, long)]
+        keep_aspect: bool,
+        #[arg(short, long, default_value = "libx264")]
+        codec: String,
+    },
     Gif {
         input: PathBuf,
         output: PathBuf,
@@ -83,6 +107,26 @@ fn main() -> anyhow::Result<()> {
             timeline,
         } => {
             media_conv::cut_media(&input, &output, &timeline)?;
+        }
+        Commands::Rsz {
+            input,
+            output,
+            w,
+            h,
+            exact,
+            filter,
+        } => {
+            img_conv::rsz_image(&input, &output, w, h, exact, &filter)?;
+        }
+        Commands::Vrsz {
+            input,
+            output,
+            w,
+            h,
+            keep_aspect,
+            codec,
+        } => {
+            media_conv::rsz_video(&input, &output, w, h, keep_aspect, &codec)?;
         }
         Commands::Gif {
             input,
